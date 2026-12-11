@@ -1,0 +1,7 @@
+Forward the API to this workstation:
+
+  kubectl -n {{ .Release.Namespace }} port-forward --address 127.0.0.1 service/{{ .Release.Name }} 8090:{{ .Values.service.port }}
+
+Then run:
+
+  curl --fail http://127.0.0.1:8090/healthz

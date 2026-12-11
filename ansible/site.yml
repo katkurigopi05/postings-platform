@@ -1,0 +1,74 @@
+---
+- name: Set up the local Postings workstation
+  hosts: workstation
+  gather_facts: false
+
+  tasks:
+    - name: Check the Docker engine
+      ansible.builtin.command:
+        # Pass Docker's Go template through Ansible's Jinja templating.
+        argv: [docker, info, --format, "{% raw %}{{ .OperatingSystem }}{% endraw %}"]
+      register: docker_info
+      changed_when: false
+      failed_when: false
+
+    - name: Require a running Docker Desktop engine
+      ansible.builtin.assert:
+        that:
+          - docker_info.rc == 0
+          - docker_info.stdout | trim == 'Docker Desktop'
+        fail_msg: Start Docker Desktop and check that your Docker CLI targets its engine.
+
+    - name: Add the official HashiCorp tap for Terraform
+      community.general.homebrew_tap:
+        name: hashicorp/tap
+        state: present
+
+    - name: Check whether Homebrew supports formula trust
+      ansible.builtin.command:
+        argv: [brew, commands, --quiet]
+      register: brew_commands
+      changed_when: false
+
+    - name: Check Homebrew's existing trust entries
+      ansible.builtin.command:
+        argv: [brew, trust, --json=v1]
+      register: brew_trust
+      changed_when: false
+      when: "'trust' in brew_commands.stdout_lines"
+
+    - name: Trust the Terraform formula from HashiCorp's tap
+      ansible.builtin.command:
+        argv: [brew, trust, --formula, hashicorp/tap/terraform]
+      when:
+        - "'trust' in brew_commands.stdout_lines"
+        - "'hashicorp/tap' not in (brew_trust.stdout | from_json).taps"
+        - "'hashicorp/tap/terraform' not in (brew_trust.stdout | from_json).formulae"
+
+    - name: Install the cluster tools
+      community.general.homebrew:
+        name:
+          - kind
+          - kubernetes-cli
+          - helm
+          - hashicorp/tap/terraform
+        state: present
+
+    - name: Read installed versions
+      ansible.builtin.command:
+        argv: "{{ item }}"
+      loop:
+        - [docker, --version]
+        - [kind, version]
+        - [kubectl, version, --client]
+        - [helm, version, --short]
+        - [terraform, version]
+      register: tool_versions
+      changed_when: false
+
+    - name: Print installed versions
+      ansible.builtin.debug:
+        var: item.stdout_lines
+      loop: "{{ tool_versions.results }}"
+      loop_control:
+        label: "{{ item.item[0] }}"
