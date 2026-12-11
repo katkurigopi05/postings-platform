@@ -1,0 +1,6 @@
+apiVersion: v2
+name: postings-api
+description: A local HTTP API for synthetic job postings
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

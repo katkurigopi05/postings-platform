@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars to override these defaults locally.
+node_image               = "kindest/node:v1.34.0"
+prometheus_chart_version = "27.0.0"
+grafana_chart_version    = "9.0.0"
