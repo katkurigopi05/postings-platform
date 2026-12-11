@@ -24,6 +24,27 @@
         name: hashicorp/tap
         state: present
 
+    - name: Check whether Homebrew supports formula trust
+      ansible.builtin.command:
+        argv: [brew, commands, --quiet]
+      register: brew_commands
+      changed_when: false
+
+    - name: Check Homebrew's existing trust entries
+      ansible.builtin.command:
+        argv: [brew, trust, --json=v1]
+      register: brew_trust
+      changed_when: false
+      when: "'trust' in brew_commands.stdout_lines"
+
+    - name: Trust the Terraform formula from HashiCorp's tap
+      ansible.builtin.command:
+        argv: [brew, trust, --formula, hashicorp/tap/terraform]
+      when:
+        - "'trust' in brew_commands.stdout_lines"
+        - "'hashicorp/tap' not in (brew_trust.stdout | from_json).taps"
+        - "'hashicorp/tap/terraform' not in (brew_trust.stdout | from_json).formulae"
+
     - name: Install the cluster tools
       community.general.homebrew:
         name:
